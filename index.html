@@ -244,7 +244,7 @@ html,body,button,.logo .mark,.logo .txt,.logo .txt small,.hero h1,.hero p,.btn,.
   b.addEventListener('click',toggle);
   function route(){var h=location.hash;document.body.classList.toggle('on-about',h==='#about');document.body.classList.toggle('on-contact',h==='#contact');document.body.classList.toggle('on-team',h==='#team');document.body.classList.toggle('on-soon',h==='#mun'||h==='#art');['about','contact','team'].forEach(function(id){var a=document.getElementById(id);if(a)a.scrollTop=0;});}
   /* ---- Firebase (Firestore) form responses: fill in the two values below ---- */
-  var FB={projectId:'YOUR_PROJECT_ID',apiKey:'YOUR_WEB_API_KEY'};
+  var FB={projectId:'lokhitfoundation-b02e8',apiKey:'AIzaSyD95bTKF1qG9vW0Rk1IMNT1g7mcBfBAkeA'};
   function save(coll,data){
     if(FB.projectId.indexOf('YOUR_')===0)return Promise.reject(new Error('not-configured'));
     var f={};Object.keys(data).forEach(function(k){f[k]={stringValue:data[k]}});
