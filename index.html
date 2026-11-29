@@ -68,6 +68,14 @@ body.on-team .hero{display:none}
 .jcard input:focus{background:#2f2f2f}
 .jcard button{text-align:center;cursor:pointer;transition:background .2s}
 .jcard button:hover{background:#333}
+.phone{display:flex;gap:max(8px,1.3cqw)}
+.phone select{flex:none;width:max(92px,11cqw);height:max(44px,5.4cqw);background:#262626;border:0;outline:0;color:#fff;font:inherit;font-size:max(16px,1.7cqw);padding:0 max(6px,1cqw);cursor:pointer}
+.phone select option{background:#262626;color:#fff}
+.phone input{flex:1;min-width:0;width:auto}
+.hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);background:#fff;color:#000;padding:14px 24px;border-radius:4px;font-size:20px;line-height:1.3;text-align:center;max-width:min(92vw,460px);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{background:#c0261f;color:#fff}
 @media (max-width:720px){.tgrid{grid-template-columns:1fr;gap:20px}.tcard{max-width:300px}.join{grid-template-columns:1fr}.join p{max-width:none;margin-top:16px}.jcard{margin-top:10px}}
 /* contact page */
 .contact{display:none;flex:1;min-width:0;background:#000;overflow-y:auto;overflow-x:hidden;container-type:inline-size}
@@ -176,7 +184,8 @@ html,body,button,.logo .mark,.logo .txt,.logo .txt small,.hero h1,.hero p,.btn,.
           <div class="jcard">
             <input id="jn" type="text" placeholder="Name" aria-label="Name">
             <input id="je" type="email" placeholder="Email" aria-label="Email">
-            <input id="jp" type="tel" placeholder="Phone Number" aria-label="Phone Number">
+            <div class="phone"><select id="jc" aria-label="Country code"><option value="+91" selected>IN +91</option><option value="+1">US/CA +1</option><option value="+44">UK +44</option><option value="+61">AU +61</option><option value="+971">AE +971</option><option value="+966">SA +966</option><option value="+65">SG +65</option><option value="+60">MY +60</option><option value="+977">NP +977</option><option value="+880">BD +880</option><option value="+94">LK +94</option><option value="+92">PK +92</option><option value="+49">DE +49</option><option value="+33">FR +33</option><option value="+81">JP +81</option><option value="+86">CN +86</option><option value="+27">ZA +27</option><option value="+64">NZ +64</option><option value="+974">QA +974</option><option value="+965">KW +965</option><option value="+968">OM +968</option><option value="+975">BT +975</option><option value="+41">CH +41</option><option value="+39">IT +39</option><option value="+34">ES +34</option><option value="+234">NG +234</option><option value="+254">KE +254</option></select><input id="jp" type="tel" inputmode="numeric" maxlength="15" autocomplete="tel-national" placeholder="Phone Number" aria-label="Phone Number"></div>
+            <input id="hp2" class="hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
             <button type="button" id="jsend">Send</button>
           </div>
         </div>
@@ -189,7 +198,8 @@ html,body,button,.logo .mark,.logo .txt,.logo .txt small,.hero h1,.hero p,.btn,.
         <div class="cbody">
           <div class="card">
             <label for="msg">Type us a mesage</label>
-            <textarea id="msg"></textarea>
+            <textarea id="msg" maxlength="2000"></textarea>
+            <input id="hp1" class="hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
             <button type="button" id="send">Send</button>
           </div>
           <div class="info">
@@ -226,11 +236,13 @@ html,body,button,.logo .mark,.logo .txt,.logo .txt small,.hero h1,.hero p,.btn,.
           <a href="#team">Team</a>
           <a href="#contact">Contact us</a>
         </nav>
-        <button class="login">Log in</button>
+        <button class="login" id="login">Log in</button>
       </div>
     </aside>
   </div>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="firebase-config.js"></script>
 <script>
 (function(){
   var b=document.getElementById('burger'),s=document.getElementById('side');
@@ -243,28 +255,57 @@ html,body,button,.logo .mark,.logo .txt,.logo .txt small,.hero h1,.hero p,.btn,.
   }
   b.addEventListener('click',toggle);
   function route(){var h=location.hash;document.body.classList.toggle('on-about',h==='#about');document.body.classList.toggle('on-contact',h==='#contact');document.body.classList.toggle('on-team',h==='#team');document.body.classList.toggle('on-soon',h==='#mun'||h==='#art');['about','contact','team'].forEach(function(id){var a=document.getElementById(id);if(a)a.scrollTop=0;});}
-  /* ---- Firebase (Firestore) form responses: fill in the two values below ---- */
-  var FB={projectId:'lokhitfoundation-b02e8',apiKey:'AIzaSyD95bTKF1qG9vW0Rk1IMNT1g7mcBfBAkeA'};
+  /* ---- Form responses are saved to Firebase Firestore (keys come from firebase-config.js) ---- */
+  var FB=window.LOKHIT_FIREBASE||{projectId:'lokhitfoundation-b02e8',apiKey:'AIzaSyD95bTKF1qG9vW0Rk1IMNT1g7mcBfBAkeA'};
+  var toastEl=document.getElementById('toast'),toastT;
+  function toast(msg,kind,ms){toastEl.textContent=msg;toastEl.className='toast show'+(kind==='err'?' err':'');clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove('show')},ms||3500);}
   function save(coll,data){
     if(FB.projectId.indexOf('YOUR_')===0)return Promise.reject(new Error('not-configured'));
     var f={};Object.keys(data).forEach(function(k){f[k]={stringValue:data[k]}});
     f.createdAt={timestampValue:new Date().toISOString()};
     return fetch('https://firestore.googleapis.com/v1/projects/'+FB.projectId+'/databases/(default)/documents/'+coll+'?key='+FB.apiKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f})}).then(function(r){if(!r.ok)throw new Error('http '+r.status)});
   }
-  function wire(btnId,getData,coll,clear){
-    var b=document.getElementById(btnId),label=b.textContent;
+  var RULES={'+91':[10,10],'+1':[10,10],'+44':[10,10],'+61':[9,9],'+971':[9,9],'+966':[9,9],'+65':[8,8],'+60':[9,10],'+977':[10,10],'+880':[10,10],'+94':[9,9],'+92':[10,10],'+49':[10,11],'+33':[9,9],'+81':[10,10],'+86':[11,11],'+27':[9,9],'+64':[8,10],'+974':[8,8],'+965':[8,8],'+968':[8,8],'+975':[8,8],'+41':[9,9],'+39':[9,10],'+34':[9,9],'+234':[10,10],'+254':[9,9]};
+  var URLRE=/(https?:\/\/|www\.)/i;
+  var val=function(i){return document.getElementById(i).value.trim()};
+  function lastSent(c){try{return +localStorage.getItem('lk_'+c)||0}catch(e){return 0}}
+  function markSent(c){try{localStorage.setItem('lk_'+c,String(Date.now()))}catch(e){}}
+  function wire(btnId,area,coll,build,clear){
+    var b=document.getElementById(btnId),label=b.textContent,started=0,busy=false;
+    area.addEventListener('input',function(){if(!started)started=Date.now();});
     b.addEventListener('click',function(){
-      var d=getData();
-      if(!d){b.textContent='Please fill the form';setTimeout(function(){b.textContent=label},1800);return;}
-      b.disabled=true;b.textContent='Sending...';
-      save(coll,d).then(function(){clear();b.textContent='Sent, thank you!'})
-        .catch(function(e){b.textContent=e.message==='not-configured'?'Not set up yet':'Failed, try again'})
-        .then(function(){setTimeout(function(){b.textContent=label;b.disabled=false},2200)});
+      if(busy)return;
+      var r=build();
+      if(r.spam){clear();toast('Thank you! Your response has been submitted.');return;}
+      if(r.error){toast(r.error,'err');return;}
+      if(!started||Date.now()-started<3000){toast('Please take a moment to fill in the form, then try again.','err');return;}
+      if(Date.now()-lastSent(coll)<60000){toast('You have just sent a response. Please wait a minute before sending another.','err');return;}
+      busy=true;b.disabled=true;b.textContent='Sending...';
+      save(coll,r.data).then(function(){markSent(coll);clear();started=0;b.textContent='Submitted \u2713';toast('Thank you! Your response has been submitted.');})
+        .catch(function(e){b.textContent=label;toast(e.message==='not-configured'?'The form is not connected yet.':'Could not submit. Please check your connection and try again.','err');})
+        .then(function(){setTimeout(function(){b.textContent=label;b.disabled=false;busy=false},2000)});
     });
   }
-  var val=function(i){return document.getElementById(i).value.trim()};
-  wire('send',function(){var m=val('msg');return m?{message:m}:null},'contactMessages',function(){document.getElementById('msg').value=''});
-  wire('jsend',function(){var n=val('jn'),e=val('je');return n&&/^\S+@\S+\.\S+$/.test(e)?{name:n,email:e,phone:val('jp')}:null},'teamApplications',function(){['jn','je','jp'].forEach(function(i){document.getElementById(i).value=''})});
+  wire('send',document.getElementById('msg').parentNode,'contactMessages',function(){
+    if(val('hp1'))return{spam:1};
+    var m=val('msg');
+    if(m.length<5)return{error:'Please type a message (at least 5 characters).'};
+    if(m.length>2000)return{error:'Your message is too long (maximum 2000 characters).'};
+    if(URLRE.test(m))return{error:'Please remove links from your message.'};
+    return{data:{message:m}};
+  },function(){document.getElementById('msg').value=''});
+  wire('jsend',document.getElementById('jn').parentNode,'teamApplications',function(){
+    if(val('hp2'))return{spam:1};
+    var n=val('jn'),e=val('je'),c=document.getElementById('jc').value,d=val('jp').replace(/[\s\-().]/g,'');
+    if(n.length<2||n.length>100||URLRE.test(n))return{error:'Please enter your full name.'};
+    if(e.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e))return{error:'Please enter a valid email address.'};
+    if(!/^\d+$/.test(d))return{error:'Please enter your phone number using digits only.'};
+    d=d.replace(/^0+/,'');
+    var r=RULES[c]||[6,12];
+    if(d.length<r[0]||d.length>r[1]||/^(\d)\1+$/.test(d))return{error:'Please enter a valid phone number for the selected country code.'};
+    return{data:{name:n,email:e,phone:c+' '+d}};
+  },function(){['jn','je','jp','hp2'].forEach(function(i){document.getElementById(i).value=''})});
+  document.getElementById('login').addEventListener('click',function(){toast('This feature is not available yet.',null,2500);});
   window.addEventListener('hashchange',route);route();
   document.querySelectorAll('nav a').forEach(function(l){l.addEventListener('click',function(e){if(l.getAttribute('href')==='#')e.preventDefault();if(document.body.classList.contains('open'))toggle();});});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.body.classList.contains('open'))toggle();});
