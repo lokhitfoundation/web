@@ -221,7 +221,7 @@ html,body,button,.logo .mark,.logo .txt,.logo .txt small,.hero h1,.hero p,.btn,.
         <div class="brand">लोकहित</div>
         <nav>
           <a href="#about">About</a>
-          <a href="#mun">MUN Partnerships</a>
+          <a href="#mun">Partnerships</a>
           <a href="#art">Art Projects</a>
           <a href="#team">Team</a>
           <a href="#contact">Contact us</a>
@@ -243,8 +243,28 @@ html,body,button,.logo .mark,.logo .txt,.logo .txt small,.hero h1,.hero p,.btn,.
   }
   b.addEventListener('click',toggle);
   function route(){var h=location.hash;document.body.classList.toggle('on-about',h==='#about');document.body.classList.toggle('on-contact',h==='#contact');document.body.classList.toggle('on-team',h==='#team');document.body.classList.toggle('on-soon',h==='#mun'||h==='#art');['about','contact','team'].forEach(function(id){var a=document.getElementById(id);if(a)a.scrollTop=0;});}
-  document.getElementById('jsend').addEventListener('click',function(){var g=function(i){return document.getElementById(i).value};location.href='mailto:contact@lokhitfoundation.com?subject='+encodeURIComponent('Join the team')+'&body='+encodeURIComponent('Name: '+g('jn')+'\nEmail: '+g('je')+'\nPhone: '+g('jp'));});
-  document.getElementById('send').addEventListener('click',function(){var v=document.getElementById('msg').value;location.href='mailto:contact@lokhitfoundation.com?body='+encodeURIComponent(v);});
+  /* ---- Firebase (Firestore) form responses: fill in the two values below ---- */
+  var FB={projectId:'YOUR_PROJECT_ID',apiKey:'YOUR_WEB_API_KEY'};
+  function save(coll,data){
+    if(FB.projectId.indexOf('YOUR_')===0)return Promise.reject(new Error('not-configured'));
+    var f={};Object.keys(data).forEach(function(k){f[k]={stringValue:data[k]}});
+    f.createdAt={timestampValue:new Date().toISOString()};
+    return fetch('https://firestore.googleapis.com/v1/projects/'+FB.projectId+'/databases/(default)/documents/'+coll+'?key='+FB.apiKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f})}).then(function(r){if(!r.ok)throw new Error('http '+r.status)});
+  }
+  function wire(btnId,getData,coll,clear){
+    var b=document.getElementById(btnId),label=b.textContent;
+    b.addEventListener('click',function(){
+      var d=getData();
+      if(!d){b.textContent='Please fill the form';setTimeout(function(){b.textContent=label},1800);return;}
+      b.disabled=true;b.textContent='Sending...';
+      save(coll,d).then(function(){clear();b.textContent='Sent, thank you!'})
+        .catch(function(e){b.textContent=e.message==='not-configured'?'Not set up yet':'Failed, try again'})
+        .then(function(){setTimeout(function(){b.textContent=label;b.disabled=false},2200)});
+    });
+  }
+  var val=function(i){return document.getElementById(i).value.trim()};
+  wire('send',function(){var m=val('msg');return m?{message:m}:null},'contactMessages',function(){document.getElementById('msg').value=''});
+  wire('jsend',function(){var n=val('jn'),e=val('je');return n&&/^\S+@\S+\.\S+$/.test(e)?{name:n,email:e,phone:val('jp')}:null},'teamApplications',function(){['jn','je','jp'].forEach(function(i){document.getElementById(i).value=''})});
   window.addEventListener('hashchange',route);route();
   document.querySelectorAll('nav a').forEach(function(l){l.addEventListener('click',function(e){if(l.getAttribute('href')==='#')e.preventDefault();if(document.body.classList.contains('open'))toggle();});});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.body.classList.contains('open'))toggle();});
